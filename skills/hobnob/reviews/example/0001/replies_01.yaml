@@ -1,0 +1,116 @@
+version: '1.0'
+replies:
+- finding_id: '1'
+  disposition: accepted
+  status: verified
+  rationale: >-
+    Готовая замена для части a теперь резервирует её независимо от расширения.
+    Новый исходник того же разрешения назначается свободной части b.
+    Файл с меткой template оставляет часть доступной для назначения.
+  changes:
+  - file: 1_2_complete/30_media/src/10_prepare/40_assign/parts.ts
+    description: При выборе свободных частей учитываются media/valid и готовые файлы в media/replace.
+  - file: 1_2_complete/30_media/src/20_finalize/10_validate/validate.ts
+    description: При конфликте готовых файлов финализация сохраняет оба файла.
+  verification:
+    status: passed
+    tests:
+    - name: keeps ready part .png
+      result: passed
+    - name: keeps ready part .jpg
+      result: passed
+    - name: prepare assigns a template slot
+      result: passed
+    - name: finalize preserves conflicting files
+      result: passed
+  references:
+  - type: commit
+    value: a8f1a114b872da970f88ce9979383d7872f5afef
+
+- finding_id: '2'
+  disposition: accepted
+  status: verified
+  rationale: >-
+    Подготовка больше не очищает media/templates. Посторонние файлы и подкаталоги
+    сохраняются. Если нужное имя занято пользовательским файлом, программа
+    сообщает о конфликте и оставляет файл на месте.
+  changes:
+  - file: 1_2_complete/30_media/src/10_prepare/50_refill/refill.ts
+    description: Удалена рекурсивная очистка каталога шаблонов.
+  - file: 1_2_complete/30_media/src/10_prepare/50_refill/publish.ts
+    description: >-
+      Проверяется каждый компонент пути. Повторно используются только обычные
+      файлы с меткой template и одной жёсткой ссылкой. Новые шаблоны создаются
+      без перезаписи существующих файлов.
+  verification:
+    status: passed
+    tests:
+    - name: preserves files %s
+      result: passed
+    - name: reports a template collision
+      result: passed
+    - name: rejects links %s
+      result: passed
+    - name: rejects a hard link to a user file
+      result: passed
+  references:
+  - type: commit
+    value: ee4a8b3df416da497c6e1289055682cd35ec5eeb
+
+- finding_id: '3'
+  disposition: accepted
+  status: verified
+  rationale: >-
+    Если после изменения program.xlsx меняется содержимое structures.csv,
+    повторный запуск с прежней картой завершается с кодом 1 и требованием
+    пересобрать программу. При неизменной таблице карту можно использовать повторно.
+  changes:
+  - file: 1_2_complete/30_media/src/20_finalize/30_distribute/checksum.ts
+    description: Контрольная сумма SHA-256 таблицы сохраняется в 70_departments.sha256.
+  - file: 1_2_complete/30_media/index.ts
+    description: Перед повторным использованием карты проверяется контрольная сумма structures.csv.
+  - file: 1_2_complete/stories/0001-war-and-peace/test/accept.ts
+    description: Добавлена сверка сохранённой суммы с содержимым итоговой таблицы.
+  verification:
+    status: passed
+    tests:
+    - name: completed build, 0 stale runs
+      result: passed
+    - name: completed build, 1 stale runs
+      result: passed
+    - name: completed build, 2 stale runs
+      result: passed
+    - name: 1_2_complete/stories/0001-war-and-peace/test/accept.ts
+      result: not_run
+  references:
+  - type: commit
+    value: 827c8f7bf9800805660057226121b1055a3264ca
+  - type: commit
+    value: d847ec36b38277b528e54cef6b2e872979617e74
+
+- finding_id: '4'
+  disposition: wont_fix
+  status: closed
+  rationale: >-
+    Предыдущая версия сейчас не используется, поэтому переносить Giltfile.yaml
+    и локальные CSV из корня проекта в crossbreed не требуется.
+  verification:
+    status: not_run
+
+- finding_id: '5'
+  disposition: wont_fix
+  status: closed
+  rationale: >-
+    Предыдущая версия сейчас не используется, поэтому восстанавливать операции
+    по старому маркеру 5.pending и картам 5.csv и 6.csv не требуется.
+  verification:
+    status: not_run
+
+- finding_id: '6'
+  disposition: wont_fix
+  status: closed
+  rationale: >-
+    Предыдущая версия сейчас не используется, поэтому сохранять поддержку
+    параметров -Path и -Force в directory.ps1 для прежних сценариев не требуется.
+  verification:
+    status: not_run

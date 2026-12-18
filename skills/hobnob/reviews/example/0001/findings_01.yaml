@@ -1,0 +1,266 @@
+# title: Код-ревью feat/issue-1034-program относительно main
+# date: 2026-12-18
+# repository:
+#   name: commands
+#   parent: imper
+#   submodule_path: commands
+#   url: https://git.maergroup.ru/imper/commands
+#   base:
+#     branch: main
+#     commit: b50b425d70d8500aab731a43e83a4cadc2855a44
+#   head:
+#     branch: feat/issue-1034-program
+#     commit: d6e996deedb6d86ced656817d309506c045dd415
+# diff:
+#   commits: 34
+#   files_changed: 309
+#   insertions: 2432
+#   deletions: 4098
+# summary:
+#   recommendation: request_changes
+#   total_findings: 6
+#   critical: 2
+#   major: 4
+#   conclusion: >-
+#     Перед слиянием устранить проблемы 1–3 и добавить регрессионные тесты. Для
+#     замечаний 4–6 определить стратегию обратной совместимости.
+
+version: '1.0'
+findings:
+# https://git.maergroup.ru/imper/commands/src/commit/d6e996deedb6d86ced656817d309506c045dd415/1_2_complete/30_media/src/10_prepare/40_assign/assign.ts#L23-L45
+# https://git.maergroup.ru/imper/commands/src/commit/d6e996deedb6d86ced656817d309506c045dd415/1_2_complete/30_media/src/20_finalize/10_validate/validate.ts#L101-L120
+- id: "1"
+  severity: critical
+  title: Потеря исходного медиафайла при назначении частей
+  location:
+    file: 1_2_complete/30_media/src/10_prepare/40_assign/assign.ts
+    line: 23
+    end_line: 45
+  description: >-
+    При поиске свободных частей assign() сопоставляет имена с путями в media/valid/.
+    Подготовленные пользователем файлы в media/replace/ не занимают соответствующие части.
+
+
+    Связанный код — 1_2_complete/30_media/src/20_finalize/10_validate/validate.ts:101–120
+
+
+    Шаги воспроизведения
+
+    1. Выбрать конструкцию с частями a и b одинакового разрешения.
+
+    2. Поместить готовый файл для части a в media/replace/.
+
+    3. Добавить новый исходник того же разрешения и расширения для части b.
+
+    4. Запустить обработку с --execute.
+
+
+    Воспроизведено. assign() назначает новый исходник части a. validate() перезаписывает
+    его файлом из media/replace/. Для части b создаётся шаблон. Сверка контрольных сумм
+    подтвердила потерю исходника.
+  suggestion: При назначении частей учитывать файлы в media/valid/ и media/replace/
+    независимо от расширения. Отличать готовые замены от файлов с меткой template.
+
+# https://git.maergroup.ru/imper/commands/src/commit/d6e996deedb6d86ced656817d309506c045dd415/1_2_complete/steps.ts#L33-L43
+# https://git.maergroup.ru/imper/commands/src/commit/d6e996deedb6d86ced656817d309506c045dd415/1_2_complete/30_media/src/10_prepare/50_refill/refill.ts#L77-L91
+- id: "2"
+  severity: critical
+  title: Безусловное удаление содержимого media/templates
+  location:
+    file: 1_2_complete/steps.ts
+    line: 33
+    end_line: 43
+  description: >-
+    Новая точка входа автоматически передаёт пользовательский каталог media/templates в
+    refill(). Очистка существовала в main и рекурсивно удаляет все элементы, кроме
+    .gitignore. Вызов realpath() разрешает символические ссылки, поэтому очистка может
+    затронуть другой каталог.
+
+
+    Связанный код — 1_2_complete/30_media/src/10_prepare/50_refill/refill.ts:77–91
+
+
+    Шаги воспроизведения
+
+    1. Создать файл media/templates/user/notes.txt в рабочем каталоге.
+
+    2. Запустить общую команду с выполнением подготовки.
+
+
+    Воспроизведено. Программа удалила media/templates/user/notes.txt вместе с подкаталогом
+    user.
+  suggestion: Удалять только ранее сгенерированные файлы либо перед очисткой проверять, что
+    каталог создан программой. Исключить переход по символическим ссылкам.
+
+# https://git.maergroup.ru/imper/commands/src/commit/d6e996deedb6d86ced656817d309506c045dd415/1_2_complete/30_media/index.ts#L472-L489
+- id: "3"
+  severity: high
+  title: Ложный success после изменения program.xlsx
+  location:
+    file: 1_2_complete/30_media/index.ts
+    line: 472
+    end_line: 489
+  description: >-
+    completedMap() проверяет результаты предыдущего запуска без сопоставления с
+    обновлённой таблицей конструкций.
+
+
+    Шаги воспроизведения
+
+    1. Успешно обработать программу с одним алиасом.
+
+    2. Добавить в program.xlsx второй алиас, которому соответствуют ещё две конструкции.
+
+    3. Повторить запуск без новых медиафайлов.
+
+
+    Результаты запусков
+
+    initial — aliases=1, structures=1, department_map_rows=1, result=success
+
+    after_workbook_change — aliases=2, structures=3, department_map_rows=1, result=success
+
+
+    Фрагмент лога
+
+    20_local: 20_structures: Completed: structures=3
+
+    30_media: 20_finalize: 30_distribute: Department moves already completed
+
+    [INF] success
+
+
+    Воспроизведено. В 70_departments.csv осталась одна строка. Новые конструкции не
+    получили медиафайлов, хотя команда завершилась успешно.
+  suggestion: Сохранять контрольную сумму structures.csv и проверять её перед повторным
+    использованием результатов. При изменении входных данных повторять подготовку или
+    сообщать о необходимости пересборки.
+
+# https://git.maergroup.ru/imper/commands/src/commit/d6e996deedb6d86ced656817d309506c045dd415/1_2_complete/steps.ts#L15-L23
+- id: "4"
+  severity: high
+  title: Игнорирование закреплённой версии справочников при обновлении
+  location:
+    file: 1_2_complete/steps.ts
+    line: 15
+    end_line: 23
+  description: >-
+    Новая точка входа ищет манифест и справочники только в подкаталоге crossbreed.
+    Миграция существующих данных отсутствует.
+
+
+    Giltfile.yaml → crossbreed/Giltfile.yaml
+
+    *.csv → crossbreed/*.csv
+
+
+    По результатам анализа кода. В ранее подготовленном креативе программа может загрузить
+    актуальную версию crossbreed вместо закреплённой и проигнорировать локальные правки
+    CSV. Это нарушает воспроизводимость результатов.
+  suggestion: Мигрировать прежнюю структуру каталогов с сохранением закреплённого коммита и
+    пользовательских CSV.
+
+# https://git.maergroup.ru/imper/commands/src/commit/d6e996deedb6d86ced656817d309506c045dd415/1_2_complete/30_media/src/00_common/functions/files/marker.ts#L19-L21
+# https://git.maergroup.ru/imper/commands/src/commit/d6e996deedb6d86ced656817d309506c045dd415/1_2_complete/30_media/src/00_common/maps.ts
+- id: "5"
+  severity: high
+  title: Нарушено восстановление прерванных операций
+  location:
+    file: 1_2_complete/30_media/src/00_common/functions/files/marker.ts
+    line: 19
+    end_line: 21
+  description: >-
+    После переименования карт и маркера незавершённых операций программа не распознаёт
+    прежние имена.
+
+
+    Связанный код — 1_2_complete/30_media/src/00_common/maps.ts
+
+
+    5.pending → 60_structures.pending
+
+    5.csv → 60_structures.csv
+
+    6.csv → 70_departments.csv
+
+
+    Шаги воспроизведения
+
+    1. Создать в каталоге карт файл 5.pending со значением rename.
+
+    2. Вызвать route(maps, true, "finalize").
+
+
+    Воспроизведено. route() вернула new вместо rename. Программа может повторно обработать
+    частично переименованные файлы.
+  suggestion: Мигрировать карты и маркеры либо блокировать запуск при обнаружении
+    незавершённой операции старой версии.
+
+# https://git.maergroup.ru/imper/commands/src/commit/d6e996deedb6d86ced656817d309506c045dd415/1_2_complete/directory.ps1#L1-L15
+- id: "6"
+  severity: high
+  title: Нарушена обратная совместимость PowerShell CLI
+  location:
+    file: 1_2_complete/directory.ps1
+    line: 1
+    end_line: 15
+  description: >-
+    Обёртка переименовала параметр Path в directory и перестала принимать Force. В
+    TypeScript CLI флаг --force по-прежнему поддерживается.
+
+
+    Прежняя команда
+
+    .\directory.ps1 -Path "C:\creative" -Force
+
+
+    По результатам анализа кода. Существующие сценарии автоматизации с прежними
+    именованными параметрами перестанут работать.
+  suggestion: Добавить [Alias("Path")], вернуть [switch]$Force и передавать --force в
+    directory.ts при указании переключателя.
+
+# checks:
+# - scope: 1_2_complete/30_media
+#   command: bun test
+#   status: passed
+#   passed: 119
+#   failed: 0
+# - scope: 1_2_complete/20_local
+#   command: bun test
+#   status: passed
+#   passed: 10
+#   failed: 0
+# - scope: 0_0_libraries/hochigan
+#   command: bun test
+#   status: passed
+#   passed: 10
+#   failed: 0
+# - scope: 1_2_complete/30_media
+#   command: node node_modules/typescript/bin/tsc --noEmit
+#   status: passed
+# - scope: 1_2_complete
+#   command: node node_modules/typescript/bin/tsc --noEmit
+#   status: passed
+# - scope: 1_2_complete/10_crossbreed
+#   command: bun test
+#   status: blocked
+#   reason: Тест доставки завершился ошибкой из-за отсутствия gilt.
+# - scope: commands
+#   command: just accept
+#   status: not_run
+#   reason: Отсутствуют just, nu и gilt.
+# - scope: 1_2_complete/directory.ps1
+#   platform: Windows
+#   status: not_run
+#   reason: Запуск PowerShell на Windows не проверялся.
+# verification_notes:
+# - Все эксперименты выполнены во временной копии репозитория и на временных данных.
+# - >-
+#   Для успешной проверки типов и тестов медиа в этом окружении потребовалась
+#   дополнительная установка зависимостей библиотек.
+# strengths:
+# - Разделение процесса на 10_crossbreed, 20_local и 30_media.
+# - Описательные имена карт вместо порядковых номеров.
+# - Централизованное логирование через hochigan.
+# - Приёмочный тест проверяет итоговое дерево файлов.
+# - Хорошее покрытие отдельных этапов обработки медиа.

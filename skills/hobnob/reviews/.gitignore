@@ -1,0 +1,13 @@
+#exclude-all
+*
+
+#include-files-on-every-level
+!.editorconfig
+!.gitignore
+!*.yaml
+
+#include-directories-on-first-level
+!/*/
+
+#include-directories-on-second-level
+!/*/*/
