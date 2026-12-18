@@ -14,3 +14,7 @@ installed-name = "caveman"
 [[skill]]
 path = "./skills/long-dozen"
 installed-name = "long-dozen"
+
+[[skill]]
+path = "./skills/hobnob"
+installed-name = "hobnob"
